@@ -29,7 +29,7 @@ button:focus-visible,textarea:focus-visible{outline:2px solid var(--go);outline-
 #mini{position:absolute;inset:var(--sat) 0 auto;height:34px;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;color:var(--go)}
 body:not(.live) #mini,.open #mini{visibility:hidden}
 .done #mini{animation:p .6s infinite alternate}@keyframes p{to{opacity:.3}}
-.panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 22px;display:flex;flex-direction:column;gap:14px}
+.panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 30px;display:flex;flex-direction:column;gap:14px}
 body:not(.open) .panel{visibility:hidden}
 .big{font-size:60px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
 .row{display:flex;gap:10px}
@@ -49,6 +49,10 @@ textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius
 #m-artist,#m-msg{color:var(--dim);margin-top:4px;font-size:15px;line-height:1.35}#m-artist{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #m-cid{background:#1a1a1e;color:#fff;border:0;border-radius:16px;padding:14px;font:16px ui-monospace,monospace;width:100%}
 .row a{flex:1;height:50px;border-radius:25px;background:var(--go);color:#000;font-weight:600;text-decoration:none;display:grid;place-items:center}
+#island{cursor:pointer}
+#grab{position:absolute;left:0;right:0;bottom:0;width:100%;height:24px;display:grid;place-items:center}
+#grab::after{content:"";width:40px;height:5px;border-radius:3px;background:#55555e}
+body:not(.open) #grab{visibility:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <main id="home"><div><div id="clock"></div><div id="date"></div></div>
@@ -73,6 +77,7 @@ textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius
 <div id="m-msg" role="status"></div>
 <div class="row"><button id="m-off">Disconnect</button><button class="go" id="m-on">Connect Spotify</button><a id="m-open" target="_blank" rel="noopener">Open in Spotify</a></div></div>
 <div class="panel" id="note" hidden><textarea id="n" placeholder="Write a note. It saves as you type." aria-label="Note"></textarea></div>
+<button id="grab" aria-label="Collapse island"></button>
 </section>
 <script>
 const $=i=>document.getElementById(i),B=document.body;
@@ -80,12 +85,15 @@ if(new URLSearchParams(location.search).has('notch'))document.documentElement.st
 let S={left:0,end:0,done:false,acc:0,start:0,note:'',calc:'0'};
 try{Object.assign(S,JSON.parse(localStorage.island||'{}'))}catch{}
 const save=()=>{try{localStorage.island=JSON.stringify(S)}catch{}};
-const H={timer:226,watch:164,calc:430,note:270,music:204};let cur=null;
-function open(p){cur=p;for(const k in H)$(k).hidden=k!==p;$('island').style.setProperty('--h',H[p]+'px');B.classList.add('open');draw()}
+const H={timer:234,watch:172,calc:438,note:278,music:212};let cur=null;
+function open(p,auto){cur=p;if(!auto){S.last=p;save()}for(const k in H)$(k).hidden=k!==p;$('island').style.setProperty('--h',H[p]+'px');B.classList.add('open');draw()}
 function close(){if(cur==='timer')S.done=false,save();cur=null;B.classList.remove('open');if(document.activeElement)document.activeElement.blur();draw()}
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{clearTimeout(peekT);open(b.dataset.open)});
 $('shade').onclick=close;addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-$('mini').onclick=()=>{clearTimeout(peekT);open(S.end||S.left||S.done?'timer':S.start||S.acc?'watch':'music')};
+// One handler for the whole island: tap to expand, tap empty space or the handle to collapse.
+$('island').onclick=e=>{clearTimeout(peekT);
+if(!cur)open(S.end||S.left||S.done?'timer':S.start||S.acc?'watch':M?'music':S.last in H?S.last:'music');
+else if(e.target.closest('#grab')||!e.target.closest('button,a,input,textarea,#keys,.row'))close()};
 let y0=0;$('island').addEventListener('touchstart',e=>y0=e.touches[0].clientY,{passive:true});
 $('island').addEventListener('touchend',e=>{if(cur&&e.target.id!=='n'&&y0-e.changedTouches[0].clientY>50)close()});
 function stopAlarm(){if(S.done){S.done=false;save()}}
@@ -116,11 +124,11 @@ b.onclick=()=>k==='⌫'?(fresh||S.calc==='Error'?0:show(S.calc.replace(/.$/,'').
 function draw(){const d=new Date();
 $('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');
 $('date').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
-if(S.end&&tl()<=0){S.end=S.left=0;S.done=true;save();awake();if(!cur||cur==='music'){clearTimeout(peekT);open('timer');return}}
+if(S.end&&tl()<=0){S.end=S.left=0;S.done=true;save();awake();if(!cur||cur==='music'){clearTimeout(peekT);open('timer',1);return}}
 const T=S.end||S.left||S.done,W=S.start||S.acc;
-B.classList.toggle('live',!!(T||W||M));B.classList.toggle('done',S.done);
-$('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'';$('mt').hidden=!!M&&!S.done;
-$('mr').textContent=S.done?'Tap':T?fT():W?fW():M?M.title:'';
+B.classList.add('live');B.classList.toggle('done',S.done);
+$('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'Island';$('mt').hidden=!!M&&!S.done;
+$('mr').textContent=S.done?'Tap':T?fT():W?fW():M?M.title:'Tap to open';
 $('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';
 $('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
 $('s-timer').textContent=T?(S.done?'Finished':fT()):'Not running';$('s-watch').textContent=W?fW():'Not running';
@@ -153,7 +161,7 @@ else if(r.status===204){M=null;msg=''}
 else if(!r.ok){M=null;wait=60000;const e=await r.text();let m=e;try{m=JSON.parse(e).error.message}catch{}msg='Spotify said: '+(m||r.status).toString().slice(0,140)}
 else{const j=await r.json(),i=j.item,old=M&&M.id;msg='';
 M=i&&j.is_playing?{id:i.uri,title:i.name,artist:i.artists?i.artists.map(x=>x.name).join(', '):i.show?i.show.name:'',img:((i.album||i).images||[])[0]?.url||'',url:i.external_urls?.spotify||''}:null;
-if(M&&M.id!==old&&!cur&&!S.done){open('music');peekT=setTimeout(()=>{if(cur==='music')close()},3500)}}
+if(M&&M.id!==old&&!cur&&!S.done){open('music',1);peekT=setTimeout(()=>{if(cur==='music')close()},3500)}}
 }catch(e){if(e.bad){P={cid:P.cid};keep();M=null;msg='Spotify signed you out. Connect again.'}}
 busy=false;drawM();if(P.refresh)pollT=setTimeout(poll,wait)}
 async function boot(){const q=new URLSearchParams(location.search);if(q.has('state')&&(q.has('code')||q.has('error'))){history.replaceState(null,'',BACK);
