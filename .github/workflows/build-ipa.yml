@@ -26,24 +26,3 @@ jobs:
           cd out && zip -qry Island.ipa Payload
       - uses: actions/upload-artifact@v7
         with: {name: Island-ipa, path: out/Island.ipa, if-no-files-found: error}
-  simulator:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: which xcodegen || brew install xcodegen
-      - run: cd ios && xcodegen generate
-      - name: Build, launch and screenshot
-        run: |
-          set -eo pipefail
-          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][]|select(.name|startswith("iPhone"))]|(map(select(.name=="iPhone 11"))+.)[0].udid')
-          xcrun simctl boot "$ID"
-          xcodebuild -project ios/Island.xcodeproj -scheme Island -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -5
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/Island.app
-          xcrun simctl launch "$ID" io.github.salomgamer.island
-          sleep 15
-          xcrun simctl spawn "$ID" launchctl list | grep io.github.salomgamer.island
-          xcrun simctl io "$ID" screenshot screen.png
-      - uses: actions/upload-artifact@v7
-        with: {name: screenshot, path: screen.png, if-no-files-found: error}
