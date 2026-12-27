@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Island">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<title>Island</title>
+<style>
+:root{--sat:env(safe-area-inset-top,0px);--go:#ffb340;--dim:#9a9aa5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#1b2430;color:#fff;font:17px -apple-system,system-ui,sans-serif;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+#home{height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--sat) + 90px) 24px calc(env(safe-area-inset-bottom,0px) + 28px)}
+#clock{font-size:88px;font-weight:300;letter-spacing:-3px;line-height:1;font-variant-numeric:tabular-nums}
+#date{color:#b9c3d0;margin-top:8px}
+#tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tools button{background:#2a3645;border-radius:22px;padding:18px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+#tools small{color:#b9c3d0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#shade{position:fixed;inset:0;background:#0008;opacity:0;pointer-events:none;transition:opacity .3s}
+.open #shade{opacity:1;pointer-events:auto}
+#island{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2;background:#000;overflow:hidden;width:236px;height:calc(var(--sat) + 6px);border-radius:0 0 26px 26px;transition:width .45s cubic-bezier(.3,1.25,.5,1),height .45s cubic-bezier(.3,1.25,.5,1),border-radius .3s}
+.live #island{height:calc(var(--sat) + 38px)}
+.open #island{width:calc(100% - 16px);max-width:420px;height:calc(var(--sat) + var(--h));border-radius:0 0 44px 44px}
+#mini{position:absolute;inset:var(--sat) 0 auto;height:34px;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;color:var(--go)}
+body:not(.live) #mini,.open #mini{visibility:hidden}
+.done #mini{animation:p .6s infinite alternate}@keyframes p{to{opacity:.3}}
+.panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 22px;display:flex;flex-direction:column;gap:14px}
+body:not(.open) .panel{visibility:hidden}
+.big{font-size:60px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.row{display:flex;gap:10px}
+.row button{flex:1;height:50px;border-radius:25px;background:#26262b;font-weight:600}
+.row .go{background:var(--go);color:#000}
+#out{font-size:46px;font-weight:300;text-align:right;height:56px;overflow:hidden;font-variant-numeric:tabular-nums}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;flex:1}
+#keys button{background:#26262b;border-radius:26px;font-size:23px}
+#keys .op{background:var(--go);color:#000}
+textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius:20px;padding:14px;font:17px/1.4 inherit;font-family:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<main id="home"><div><div id="clock"></div><div id="date"></div></div>
+<div id="tools">
+<button data-open="timer">Timer<small id="s-timer"></small></button>
+<button data-open="watch">Stopwatch<small id="s-watch"></small></button>
+<button data-open="calc">Calculator<small id="s-calc"></small></button>
+<button data-open="note">Notes<small id="s-note"></small></button></div></main>
+<div id="shade"></div>
+<section id="island" aria-label="Island">
+<button id="mini" aria-label="Open running tool"><span id="ml"></span><span id="mr"></span></button>
+<div class="panel" id="timer" hidden><div class="big" id="t-out" role="timer"></div>
+<div class="row"><button data-add="60">+1 min</button><button data-add="300">+5 min</button><button data-add="600">+10 min</button></div>
+<div class="row"><button id="t-reset">Reset</button><button class="go" id="t-go">Start</button></div></div>
+<div class="panel" id="watch" hidden><div class="big" id="w-out"></div>
+<div class="row"><button id="w-reset">Reset</button><button class="go" id="w-go">Start</button></div></div>
+<div class="panel" id="calc" hidden><div id="out" aria-live="polite">0</div><div id="keys"></div></div>
+<div class="panel" id="note" hidden><textarea id="n" placeholder="Write a note. It saves as you type." aria-label="Note"></textarea></div>
+</section>
+<script>
+const $=i=>document.getElementById(i),B=document.body;
+if(new URLSearchParams(location.search).has('notch'))document.documentElement.style.setProperty('--sat','48px');
+let S={left:0,end:0,done:false,acc:0,start:0,note:'',calc:'0'};
+try{Object.assign(S,JSON.parse(localStorage.island||'{}'))}catch{}
+const save=()=>{try{localStorage.island=JSON.stringify(S)}catch{}};
+const H={timer:226,watch:164,calc:430,note:270};let cur=null;
+function open(p){cur=p;for(const k in H)$(k).hidden=k!==p;$('island').style.setProperty('--h',H[p]+'px');B.classList.add('open');stopAlarm();draw()}
+function close(){cur=null;B.classList.remove('open');if(document.activeElement)document.activeElement.blur();draw()}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>open(b.dataset.open));
+$('shade').onclick=close;addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('mini').onclick=()=>open(S.end||S.left||S.done?'timer':'watch');
+let y0=0;$('island').addEventListener('touchstart',e=>y0=e.touches[0].clientY,{passive:true});
+$('island').addEventListener('touchend',e=>{if(cur&&e.target.id!=='n'&&y0-e.changedTouches[0].clientY>50)close()});
+let ac,alarm;
+function unlock(){try{ac=ac||new (window.AudioContext||webkitAudioContext)();ac.resume()}catch{}}
+function beep(){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(.3,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.4);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}
+function stopAlarm(){clearInterval(alarm);alarm=0;if(S.done){S.done=false;save()}}
+let lock;async function awake(){try{if(S.end&&!document.hidden){if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}else if(lock){await lock.release();lock=null}}catch{}}
+const tl=()=>S.end?Math.max(0,S.end-Date.now()):S.left,wt=()=>S.acc+(S.start?Date.now()-S.start:0);
+const pad=n=>String(n).padStart(2,'0');
+function fmt(s){const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+pad(m):m)+':'+pad(s%60)}
+const fT=()=>fmt(Math.ceil(tl()/1000)),fW=()=>fmt(Math.floor(wt()/1000));
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{stopAlarm();const a=b.dataset.add*1000;S.end?S.end+=a:S.left+=a;save();draw()});
+$('t-go').onclick=()=>{unlock();if(S.end){S.left=tl();S.end=0}else{if(!S.left)S.left=60000;S.end=Date.now()+S.left}save();awake();draw()};
+$('t-reset').onclick=()=>{S.left=S.end=0;save();awake();draw()};
+$('w-go').onclick=()=>{if(S.start){S.acc=wt();S.start=0}else S.start=Date.now();save();draw()};
+$('w-reset').onclick=()=>{S.acc=0;S.start=0;save();draw()};
+$('n').value=S.note;$('n').oninput=e=>{S.note=e.target.value;save();draw()};
+let a=null,op=null,fresh=true;
+const show=v=>{S.calc=v;save();draw()},num=v=>isFinite(v)?String(+v.toPrecision(10)):'Error';
+const run=(x,o,y)=>o==='+'?x+y:o==='−'?x-y:o==='×'?x*y:x/y;
+function key(k){let c=S.calc==='Error'?'0':S.calc;
+if(/\d/.test(k)){show(fresh||c==='0'?k:c.length<12?c+k:c);fresh=false}
+else if(k==='.'){if(fresh)c='0';if(!c.includes('.'))show(c+'.');fresh=false}
+else if(k==='C'){a=op=null;fresh=true;show('0')}
+else if(k==='±')show(num(-c));
+else if(k==='%'){show(num(c/100));fresh=true}
+else{if(op&&!fresh){c=num(run(a,op,+c));show(c)}
+if(k==='='||c==='Error'){op=null}else{a=+c;op=k}fresh=true}}
+for(const k of['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','=']){const b=document.createElement('button');b.textContent=k;if('÷×−+='.includes(k))b.className='op';if(k==='⌫')b.setAttribute('aria-label','Delete');
+b.onclick=()=>k==='⌫'?(fresh||S.calc==='Error'?0:show(S.calc.replace(/.$/,'').replace(/^-?$/,'0'))):key(k);$('keys').append(b)}
+function draw(){const d=new Date();
+$('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');
+$('date').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+if(S.end&&tl()<=0){S.end=S.left=0;S.done=true;save();awake();if(cur==='timer')close();beep();alarm=setInterval(beep,900)}
+const T=S.end||S.left||S.done,W=S.start||S.acc;
+B.classList.toggle('live',!!(T||W));B.classList.toggle('done',S.done);
+$('ml').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):'Stopwatch';
+$('mr').textContent=S.done?'Tap':T?fT():fW();
+$('t-out').textContent=fT();$('t-go').textContent=S.end?'Pause':'Start';
+$('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
+$('s-timer').textContent=T?(S.done?'Finished':fT()):'Not running';$('s-watch').textContent=W?fW():'Not running';
+$('out').textContent=S.calc;$('s-calc').textContent=S.calc==='0'?'Ready':S.calc;$('s-note').textContent=S.note.trim()||'Empty'}
+setInterval(draw,100);draw();awake();document.addEventListener('visibilitychange',()=>{awake();draw()});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script></body></html>
