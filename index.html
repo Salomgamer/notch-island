@@ -58,6 +58,7 @@ body:not(.open) #grab{visibility:hidden}
 <main id="home"><div><div id="clock"></div><div id="date"></div></div>
 <div id="tools">
 <button class="wide" data-open="music"><img class="art" data-art alt="" hidden><span>Spotify<small id="s-music"></small></span></button>
+<button class="wide" id="float" hidden><span>Float over other apps<small id="s-float"></small></span></button>
 <button data-open="timer">Timer<small id="s-timer"></small></button>
 <button data-open="watch">Stopwatch<small id="s-watch"></small></button>
 <button data-open="calc">Calculator<small id="s-calc"></small></button>
@@ -82,9 +83,11 @@ body:not(.open) #grab{visibility:hidden}
 <script>
 const $=i=>document.getElementById(i),B=document.body;
 if(new URLSearchParams(location.search).has('notch'))document.documentElement.style.setProperty('--sat','48px');
+// Present only inside the iPhone app, which runs the floating window and Spotify polling.
+const NATIVE=window.webkit?.messageHandlers?.island,post=m=>{if(NATIVE)NATIVE.postMessage(m)};
 let S={left:0,end:0,done:false,acc:0,start:0,note:'',calc:'0'};
 try{Object.assign(S,JSON.parse(localStorage.island||'{}'))}catch{}
-const save=()=>{try{localStorage.island=JSON.stringify(S)}catch{}};
+const save=()=>{try{localStorage.island=JSON.stringify(S)}catch{}post({type:'state',end:S.end,left:S.left,acc:S.acc,start:S.start,done:S.done})};
 const H={timer:234,watch:172,calc:438,note:278,music:212};let cur=null;
 function open(p,auto){cur=p;if(!auto){S.last=p;save()}for(const k in H)$(k).hidden=k!==p;$('island').style.setProperty('--h',H[p]+'px');B.classList.add('open');draw()}
 function close(){if(cur==='timer')S.done=false,save();cur=null;B.classList.remove('open');if(document.activeElement)document.activeElement.blur();draw()}
@@ -148,26 +151,31 @@ $('m-cid').value=P.cid||'';
 $('m-on').onclick=async()=>{const c=CLIENT_ID||$('m-cid').value.trim();if(!/^[0-9a-f]{32}$/i.test(c)){msg='Enter the 32-character Client ID from your Spotify app.';return drawM()}
 P={cid:c,v:rnd(),st:rnd()};keep();const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(P.v));
 location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:c,response_type:'code',redirect_uri:BACK,scope:'user-read-currently-playing',state:P.st,code_challenge_method:'S256',code_challenge:b64(new Uint8Array(d))})};
-$('m-off').onclick=()=>{P={cid:P.cid};keep();M=null;msg='';clearTimeout(pollT);drawM()};
+$('m-off').onclick=()=>{P={cid:P.cid};keep();M=null;msg='';clearTimeout(pollT);post({type:'spotify'});drawM()};
 async function token(q){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:cid(),...q})}),j=await r.json();
 if(!r.ok)throw Object.assign(Error(j.error_description||j.error||'Sign-in failed'),{bad:r.status===400||r.status===401});
-P={cid:P.cid,access:j.access_token,refresh:j.refresh_token||P.refresh,exp:Date.now()+(j.expires_in-60)*1000};keep()}
-async function poll(){clearTimeout(pollT);if(busy||!P.refresh||document.hidden)return;busy=true;let wait=10000;
+P={cid:P.cid,gid:q.code?rnd():P.gid,access:j.access_token,refresh:j.refresh_token||P.refresh,exp:Date.now()+(j.expires_in-60)*1000};keep()}
+function setSong(n){const old=M&&M.id;msg='';M=n;if(M&&M.id!==old&&!cur&&!S.done){open('music',1);peekT=setTimeout(()=>{if(cur==='music')close()},3500)}}
+const OUT='Spotify signed you out. Connect again.';let floating=false;
+function drawF(t){$('float').hidden=!NATIVE;$('s-float').textContent=t||(floating?'On. Tap to turn off':'Shows your timer and song in a small window')}
+$('float').onclick=()=>{drawF(floating?'Turning off…':'Starting…');post({type:'float',on:!floating})};
+window.fromNative=m=>{if('float'in m){floating=m.float;return drawF(m.msg)}
+if(m.state==='song')setSong(m);else if(m.state==='none')setSong(null);else if(m.state==='out'){P={cid:P.cid};keep();M=null;msg=OUT}else{M=null;msg=m.msg}drawM()};
+async function poll(){clearTimeout(pollT);if(NATIVE){post({type:'spotify',...P});return}if(busy||!P.refresh||document.hidden)return;busy=true;let wait=10000;
 try{if(Date.now()>P.exp)await token({grant_type:'refresh_token',refresh_token:P.refresh});
 const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode',{headers:{Authorization:'Bearer '+P.access}});
 if(r.status===429){const q=(await r.text()).includes('QUOTA_EXCEEDED');wait=Math.max(q?900:10,+r.headers.get('Retry-After')||30)*1000;if(q){M=null;msg='Spotify usage limit reached. Trying again later.'}}
 else if(r.status===401){P.exp=0;keep()}
 else if(r.status===204){M=null;msg=''}
 else if(!r.ok){M=null;wait=60000;const e=await r.text();let m=e;try{m=JSON.parse(e).error.message}catch{}msg='Spotify said: '+(m||r.status).toString().slice(0,140)}
-else{const j=await r.json(),i=j.item,old=M&&M.id;msg='';
-M=i&&j.is_playing?{id:i.uri,title:i.name,artist:i.artists?i.artists.map(x=>x.name).join(', '):i.show?i.show.name:'',img:((i.album||i).images||[])[0]?.url||'',url:i.external_urls?.spotify||''}:null;
-if(M&&M.id!==old&&!cur&&!S.done){open('music',1);peekT=setTimeout(()=>{if(cur==='music')close()},3500)}}
-}catch(e){if(e.bad){P={cid:P.cid};keep();M=null;msg='Spotify signed you out. Connect again.'}}
+else{const j=await r.json(),i=j.item;
+setSong(i&&j.is_playing?{id:i.uri,title:i.name,artist:i.artists?i.artists.map(x=>x.name).join(', '):i.show?i.show.name:'',img:((i.album||i).images||[])[0]?.url||'',url:i.external_urls?.spotify||''}:null)}
+}catch(e){if(e.bad){P={cid:P.cid};keep();M=null;msg=OUT}}
 busy=false;drawM();if(P.refresh)pollT=setTimeout(poll,wait)}
 async function boot(){const q=new URLSearchParams(location.search);if(q.has('state')&&(q.has('code')||q.has('error'))){history.replaceState(null,'',BACK);
 if(q.get('state')!==P.st||!P.v)msg='Sign-in did not match. Try Connect again.';else if(q.has('error'))msg='Spotify was not connected.';
 else try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:BACK,code_verifier:P.v})}catch(e){msg='Could not connect: '+e.message}
-if(msg)open('music')}drawM();poll()}
+if(msg)open('music')}drawF();drawM();save();poll()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 setInterval(draw,100);boot();awake();document.addEventListener('visibilitychange',()=>{awake();draw()});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
