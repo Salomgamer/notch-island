@@ -23,11 +23,11 @@ button:focus-visible,textarea:focus-visible{outline:2px solid var(--go);outline-
 #tools small{color:#b9c3d0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 #shade{position:fixed;inset:0;background:#0008;opacity:0;pointer-events:none;transition:opacity .3s}
 .open #shade{opacity:1;pointer-events:auto}
-#island{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2;background:#000;overflow:hidden;width:236px;height:calc(var(--sat) + 6px);border-radius:0 0 26px 26px;transition:width .45s cubic-bezier(.3,1.25,.5,1),height .45s cubic-bezier(.3,1.25,.5,1),border-radius .3s}
-.live #island{height:calc(var(--sat) + 38px)}
+#island{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2;background:#000;overflow:hidden;width:108px;height:calc(var(--sat) + 24px);border-radius:0 0 20px 20px;will-change:width,height;transition:width .52s cubic-bezier(.3,1.5,.42,1),height .52s cubic-bezier(.3,1.5,.42,1),border-radius .35s cubic-bezier(.3,1.5,.42,1)}
+.act #island{width:228px;height:calc(var(--sat) + 38px)}
 .open #island{width:calc(100% - 16px);max-width:420px;height:calc(var(--sat) + var(--h));border-radius:0 0 44px 44px}
 #mini{position:absolute;inset:var(--sat) 0 auto;height:34px;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;color:var(--go)}
-body:not(.live) #mini,.open #mini{visibility:hidden}
+body:not(.act) #mini,.open #mini{visibility:hidden}
 .done #mini{animation:p .6s infinite alternate}@keyframes p{to{opacity:.3}}
 .panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 30px;display:flex;flex-direction:column;gap:14px}
 body:not(.open) .panel{visibility:hidden}
@@ -41,6 +41,7 @@ body:not(.open) .panel{visibility:hidden}
 #keys .op{background:var(--go);color:#000}
 textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius:20px;padding:14px;font:17px/1.4 inherit;font-family:inherit}
 #ml{display:flex;align-items:center;gap:8px}#mr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px}
+#dot{width:8px;height:8px;border-radius:50%;background:var(--go);flex:none}#dot[hidden]{display:none}
 .art{object-fit:contain;border-radius:4px;background:#26262b;flex:none}#mini .art{width:24px;height:24px}
 #tools .wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:80px}
 .wide .art{width:48px;height:48px}.wide>span{min-width:0;display:grid;gap:4px}
@@ -65,7 +66,7 @@ body:not(.open) #grab{visibility:hidden}
 <button data-open="note">Notes<small id="s-note"></small></button></div></main>
 <div id="shade"></div>
 <section id="island" aria-label="Island">
-<button id="mini" aria-label="Open running tool"><span id="ml"><img class="art" data-art alt="" hidden><span id="mt"></span></span><span id="mr"></span></button>
+<button id="mini" aria-label="Open running tool"><span id="ml"><span id="dot" hidden></span><img class="art" data-art alt="" hidden><span id="mt"></span></span><span id="mr"></span></button>
 <div class="panel" id="timer" hidden><div class="big" id="t-out" role="timer"></div>
 <div class="row"><button data-add="60">+1 min</button><button data-add="300">+5 min</button><button data-add="600">+10 min</button></div>
 <div class="row"><button id="t-reset">Reset</button><button class="go" id="t-go">Start</button></div></div>
@@ -129,8 +130,8 @@ $('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}
 $('date').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
 if(S.end&&tl()<=0){S.end=S.left=0;S.done=true;save();awake();if(!cur||cur==='music'){clearTimeout(peekT);open('timer',1);return}}
 const T=S.end||S.left||S.done,W=S.start||S.acc;
-B.classList.add('live');B.classList.toggle('done',S.done);
-$('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'Island';$('mt').hidden=!!M&&!S.done;
+B.classList.toggle('act',!!(T||W||S.done||M));B.classList.toggle('done',S.done);
+$('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'Island';$('mt').hidden=!!M&&!S.done;{const dot=$('dot'),show=(T||W||S.done)&&!(M&&M.img);dot.hidden=!show;dot.style.background=S.start&&!S.end&&!S.done?'#30d158':'var(--go)';dot.style.animation=S.end&&!S.done?'p 1s infinite':''}
 $('mr').textContent=S.done?'Tap':T?fT():W?fW():M?M.title:'Tap to open';
 $('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';
 $('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
