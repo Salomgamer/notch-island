@@ -32,7 +32,7 @@ body:not(.act) #mini,.open #mini{visibility:hidden}
 .panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 30px;display:flex;flex-direction:column;gap:14px}
 body:not(.open) .panel{visibility:hidden}
 .big{font-size:60px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
-.ring{position:relative;width:150px;height:150px;margin:2px auto 0;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--go) calc(var(--f,1)*360deg),#26262b 0);transition:background .25s linear}
+.ring{position:relative;width:150px;height:150px;margin:2px auto 0;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--rc,var(--go)) calc(var(--f,1)*360deg),#26262b 0);transition:background .25s linear}
 .ring::before{content:"";position:absolute;width:132px;height:132px;border-radius:50%;background:#000}
 .ring .big{position:relative;font-size:42px;z-index:1}
 .row{display:flex;gap:10px}
@@ -42,9 +42,16 @@ body:not(.open) .panel{visibility:hidden}
 #keys{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;flex:1}
 #keys button{background:#26262b;border-radius:26px;font-size:23px}
 #keys .op{background:var(--go);color:#000}
+#tools button,.row button,.row a,#keys button{transition:transform .12s ease}
+#tools button:active,.row button:active,#keys button:active{transform:scale(.96)}
+.open .panel{animation:rise .42s cubic-bezier(.22,1,.36,1)}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
 textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius:20px;padding:14px;font:17px/1.4 inherit;font-family:inherit}
 #ml{display:flex;align-items:center;gap:8px}#mr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px}
 #dot{width:8px;height:8px;border-radius:50%;background:var(--go);flex:none}#dot[hidden]{display:none}
+#eq{display:flex;align-items:flex-end;gap:3px;height:15px}#eq[hidden]{display:none}
+#eq i{width:3px;height:100%;background:var(--go);border-radius:2px;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+#eq i:nth-child(2){animation-delay:.18s}#eq i:nth-child(3){animation-delay:.36s}#eq i:nth-child(4){animation-delay:.54s}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
 .art{object-fit:contain;border-radius:4px;background:#26262b;flex:none}#mini .art{width:24px;height:24px}
 #tools .wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:80px}
 .wide .art{width:48px;height:48px}.wide>span{min-width:0;display:grid;gap:4px}
@@ -69,7 +76,7 @@ body:not(.open) #grab{visibility:hidden}
 <button data-open="note">Notes<small id="s-note"></small></button></div></main>
 <div id="shade"></div>
 <section id="island" aria-label="Island">
-<button id="mini" aria-label="Open running tool"><span id="ml"><span id="dot" hidden></span><img class="art" data-art alt="" hidden><span id="mt"></span></span><span id="mr"></span></button>
+<button id="mini" aria-label="Open running tool"><span id="ml"><span id="dot" hidden></span><img class="art" data-art alt="" hidden><span id="mt"></span></span><span id="mr"></span><span id="eq" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
 <div class="panel" id="timer" hidden><div class="ring" id="t-ring"><div class="big" id="t-out" role="timer"></div></div>
 <div class="row"><button data-add="60">+1 min</button><button data-add="300">+5 min</button><button data-add="600">+10 min</button></div>
 <div class="row"><button id="t-reset">Reset</button><button class="go" id="t-go">Start</button></div></div>
@@ -86,6 +93,7 @@ body:not(.open) #grab{visibility:hidden}
 </section>
 <script>
 const $=i=>document.getElementById(i),B=document.body;
+const DEMOIMG="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' rx='8' fill='%23ff4f81'/></svg>";
 if(new URLSearchParams(location.search).has('notch'))document.documentElement.style.setProperty('--sat','48px');
 // Present only inside the iPhone app, which runs the floating window and Spotify polling.
 const NATIVE=window.webkit?.messageHandlers?.island,post=m=>{if(NATIVE)NATIVE.postMessage(m)};
@@ -135,8 +143,8 @@ if(S.end&&tl()<=0){S.end=S.left=0;S.done=true;save();awake();if(!cur||cur==='mus
 const T=S.end||S.left||S.done,W=S.start||S.acc;
 B.classList.toggle('act',!!(T||W||S.done||M));B.classList.toggle('done',S.done);
 $('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'Island';$('mt').hidden=!!M&&!S.done;{const dot=$('dot'),show=(T||W||S.done)&&!(M&&M.img);dot.hidden=!show;dot.style.background=S.start&&!S.end&&!S.done?'#30d158':'var(--go)';dot.style.animation=S.end&&!S.done?'p 1s infinite':''}
-$('mr').textContent=S.done?'Tap':T?fT():W?fW():M?M.title:'Tap to open';
-$('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';{const f=S.total>0?Math.max(0,Math.min(1,tl()/S.total)):(T&&!S.done?1:0);$('t-ring').style.setProperty('--f',f)}
+$('mr').textContent=S.done?'Tap':T?fT():W?fW():M?'':'Tap to open';{const mu=!!M&&!T&&!W&&!S.done;$('eq').hidden=!mu}
+$('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';{const f=S.total>0?Math.max(0,Math.min(1,tl()/S.total)):(T&&!S.done?1:0);const r=$('t-ring');r.style.setProperty('--f',f);r.style.setProperty('--rc',S.end&&tl()<=10000?'#ff453a':'var(--go)')}
 $('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
 $('s-timer').textContent=T?(S.done?'Finished':fT()):'Not running';$('s-watch').textContent=W?fW():'Not running';
 $('out').textContent=S.calc;$('s-calc').textContent=S.calc==='0'?'Ready':S.calc;$('s-note').textContent=S.note.trim()||'Empty'}
@@ -179,7 +187,7 @@ busy=false;drawM();if(P.refresh)pollT=setTimeout(poll,wait)}
 async function boot(){const q=new URLSearchParams(location.search);if(q.has('state')&&(q.has('code')||q.has('error'))){history.replaceState(null,'',BACK);
 if(q.get('state')!==P.st||!P.v)msg='Sign-in did not match. Try Connect again.';else if(q.has('error'))msg='Spotify was not connected.';
 else try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:BACK,code_verifier:P.v})}catch(e){msg='Could not connect: '+e.message}
-if(msg)open('music')}drawF();drawM();save();poll()}
+if(msg)open('music')}drawF();drawM();save();if(q.has('demo')){M={id:'d',title:'Blinding Lights',artist:'The Weeknd',img:DEMOIMG,url:'https://open.spotify.com'};drawM()}poll()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 setInterval(draw,100);boot();awake();document.addEventListener('visibilitychange',()=>{awake();draw()});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
