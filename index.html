@@ -58,8 +58,7 @@ textarea{flex:1;resize:none;background:#1a1a1e;color:#fff;border:0;border-radius
 #m-now{display:flex;gap:16px;align-items:center}#m-now .art{width:104px;height:104px;border-radius:8px}#m-now>div{min-width:0}
 #m-title{font-size:20px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #m-artist,#m-msg{color:var(--dim);margin-top:4px;font-size:15px;line-height:1.35}#m-artist{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#m-user,#m-key{background:#1a1a1e;color:#fff;border:0;border-radius:16px;padding:14px;font:16px ui-monospace,monospace;width:100%}
-#m-key{margin-top:8px}
+#m-user{background:#1a1a1e;color:#fff;border:0;border-radius:16px;padding:14px;font:16px ui-monospace,monospace;width:100%}
 .row a{flex:1;height:50px;border-radius:25px;background:var(--go);color:#000;font-weight:600;text-decoration:none;display:grid;place-items:center}
 #m-links a{background:#1a1a1e;color:#fff;font-size:14px;font-weight:500}
 #island{cursor:pointer}
@@ -87,10 +86,9 @@ body:not(.open) #grab{visibility:hidden}
 <div class="panel" id="calc" hidden><div id="out" aria-live="polite">0</div><div id="keys"></div></div>
 <div class="panel" id="music" hidden>
 <div id="m-now"><img class="art" data-art alt="Album cover" hidden><div><div id="m-title"></div><div id="m-artist"></div></div></div>
-<input id="m-user" placeholder="Last.fm username" aria-label="Last.fm username" autocapitalize="off" autocomplete="off" spellcheck="false">
-<input id="m-key" placeholder="Last.fm API key" aria-label="Last.fm API key" autocapitalize="off" autocomplete="off" spellcheck="false">
+<input id="m-user" placeholder="ListenBrainz username" aria-label="ListenBrainz username" autocapitalize="off" autocomplete="off" spellcheck="false">
 <div id="m-msg" role="status"></div>
-<div class="row" id="m-links"><a href="https://www.last.fm/settings/applications" target="_blank" rel="noopener">1 · Link Spotify</a><a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">2 · Get API key</a></div>
+<div class="row" id="m-links"><a href="https://listenbrainz.org/" target="_blank" rel="noopener">1 · Sign up</a><a href="https://listenbrainz.org/settings/music-services/details/" target="_blank" rel="noopener">2 · Connect Spotify</a></div>
 <div class="row"><button id="m-off">Disconnect</button><button class="go" id="m-on">Connect</button><a id="m-open" target="_blank" rel="noopener">Open in Spotify</a></div></div>
 <div class="panel" id="note" hidden><textarea id="n" placeholder="Write a note. It saves as you type." aria-label="Note"></textarea></div>
 <button id="grab" aria-label="Collapse island"></button>
@@ -152,43 +150,43 @@ $('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pa
 $('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
 $('s-timer').textContent=T?(S.done?'Finished':fT()):'Not running';$('s-watch').textContent=W?fW():'Not running';
 $('out').textContent=S.calc;$('s-calc').textContent=S.calc==='0'?'Ready':S.calc;$('s-note').textContent=S.note.trim()||'Empty'}
-// Now-playing via Last.fm — works with FREE Spotify and EeveeSpotify.
-// (Spotify's own Web API refuses free accounts: "premium required for the owner of the app".)
-// Last.fm scrobbles your Spotify plays server-side, and its open API has no such block.
-const LFM='https://ws.audioscrobbler.com/2.0/',STAR='2a96cbd8b46e442fc41c2b86b821562f';
+// Now-playing via ListenBrainz — free & open, works with FREE Spotify and EeveeSpotify.
+// (Spotify's own Web API refuses free accounts; Last.fm now charges for API keys.)
+// ListenBrainz records your Spotify plays once connected; its read API needs no key or token.
+const LB='https://api.listenbrainz.org/1/user/';
 let P={};try{P=JSON.parse(localStorage.spot||'{}')}catch{}
 let M=null,msg='',peekT=0,pollT=0,busy=false,artC={};
 const keep=()=>{try{localStorage.spot=JSON.stringify(P)}catch{}};
-function drawM(){const on=!!(P.user&&P.key);document.querySelectorAll('[data-art]').forEach(i=>{const u=M&&M.img;i.hidden=!u;if(u&&i.src!==u)i.src=u});
+function drawM(){const on=!!P.user;document.querySelectorAll('[data-art]').forEach(i=>{const u=M&&M.img;i.hidden=!u;if(u&&i.src!==u)i.src=u});
 $('m-now').hidden=!M;$('m-title').textContent=M?M.title:'';$('m-artist').textContent=M?M.artist:'';
-$('m-user').hidden=on;$('m-key').hidden=on;$('m-links').hidden=on;$('m-on').hidden=on;$('m-off').hidden=!on;$('m-open').hidden=!(M&&M.url);if(M&&M.url)$('m-open').href=M.url;
-const t=msg||(on?(M?'':'Nothing playing yet. Play a song in Spotify — it shows here within a few seconds.'):'Live now-playing for free Spotify & EeveeSpotify, through Last.fm. Enter your Last.fm username and API key.');$('m-msg').textContent=t;$('m-msg').hidden=!t;
+$('m-user').hidden=on;$('m-links').hidden=on;$('m-on').hidden=on;$('m-off').hidden=!on;$('m-open').hidden=!(M&&M.url);if(M&&M.url)$('m-open').href=M.url;
+const t=msg||(on?(M?'':'Nothing playing yet. Play a song in Spotify — it shows here within a few seconds.'):'Live now-playing for free Spotify & EeveeSpotify, through ListenBrainz. Enter your ListenBrainz username.');$('m-msg').textContent=t;$('m-msg').hidden=!t;
 $('s-music').textContent=M?M.title+' · '+M.artist:on?(msg||'Nothing playing'):'Not connected';draw()}
-$('m-user').value=P.user||'';$('m-key').value=P.key||'';
-$('m-on').onclick=()=>{const u=$('m-user').value.trim(),k=$('m-key').value.trim();
-if(!u){msg='Enter your Last.fm username.';return drawM()}
-if(!/^[0-9a-f]{32}$/i.test(k)){msg='Enter your 32-character Last.fm API key.';return drawM()}
-P={user:u,key:k};keep();M=null;msg='';clearTimeout(pollT);drawM();poll()};
+$('m-user').value=P.user||'';
+$('m-on').onclick=()=>{const u=$('m-user').value.trim();
+if(!u){msg='Enter your ListenBrainz username.';return drawM()}
+P={user:u};keep();M=null;msg='';clearTimeout(pollT);drawM();poll()};
 $('m-off').onclick=()=>{P={};keep();M=null;msg='';clearTimeout(pollT);drawM()};
-function pickArt(a){if(!Array.isArray(a))return'';for(const s of['extralarge','large','medium','small']){const o=a.find(x=>x.size===s&&x['#text']);if(o&&o['#text'].indexOf(STAR)<0)return o['#text']}return''}
-async function itunes(artist,title){const k=artist+'|'+title;if(k in artC)return artC[k];try{const r=await fetch('https://itunes.apple.com/search?'+new URLSearchParams({term:artist+' '+title,media:'music',limit:1})),j=await r.json(),u=((j.results||[])[0]||{}).artworkUrl100||'';return artC[k]=u.replace('100x100bb','600x600bb')}catch{return artC[k]=''}}
+async function art(md){const artist=md.artist_name||'',title=md.track_name||'',k=artist+'|'+title;if(k in artC)return artC[k];
+try{const r=await fetch('https://itunes.apple.com/search?'+new URLSearchParams({term:artist+' '+title,media:'music',limit:1})),j=await r.json(),u=((j.results||[])[0]||{}).artworkUrl100||'';if(u)return artC[k]=u.replace('100x100bb','600x600bb')}catch{}
+const mbid=(md.mbid_mapping&&md.mbid_mapping.release_mbid)||(md.additional_info&&md.additional_info.release_mbid);
+return artC[k]=mbid?'https://coverartarchive.org/release/'+mbid+'/front-500':''}
 function setSong(n){const old=M&&M.id;msg='';M=n;if(M&&M.id!==old&&!cur&&!S.done){open('music',1);peekT=setTimeout(()=>{if(cur==='music')close()},3500)}}
 const OUT='Spotify signed you out. Connect again.';let floating=false;
 function drawF(t){$('float').hidden=!NATIVE;$('s-float').textContent=t||(floating?'On. Tap to turn off':'Shows your timer and song in a small window')}
 $('float').onclick=()=>{drawF(floating?'Turning off…':'Starting…');post({type:'float',on:!floating})};
 window.fromNative=m=>{if('float'in m){floating=m.float;return drawF(m.msg)}
 if(m.state==='song')setSong(m);else if(m.state==='none')setSong(null);else{M=null;msg=m.msg||''}drawM()};
-async function poll(){clearTimeout(pollT);if(busy||!(P.user&&P.key)||document.hidden)return;busy=true;let wait=10000;
-try{const r=await fetch(LFM+'?'+new URLSearchParams({method:'user.getrecenttracks',user:P.user,api_key:P.key,format:'json',limit:1})),j=await r.json();
-if(j.error){M=null;wait=60000;msg='Last.fm said: '+(j.message||j.error).toString().slice(0,140)}
-else{const a=j.recenttracks&&j.recenttracks.track,t=Array.isArray(a)?a[0]:a;
-if(t&&t['@attr']&&t['@attr'].nowplaying==='true'){const artist=(t.artist&&(t.artist['#text']||t.artist.name))||'',title=t.name||'';
-let img=pickArt(t.image);if(!img)img=await itunes(artist,title);
-const url='https://open.spotify.com/search/'+encodeURIComponent((artist+' '+title).trim());
+async function poll(){clearTimeout(pollT);if(busy||!P.user||document.hidden)return;busy=true;let wait=10000;
+try{const r=await fetch(LB+encodeURIComponent(P.user)+'/playing-now');
+if(r.status===404){M=null;wait=60000;msg='No ListenBrainz user "'+P.user+'". Check the spelling.'}
+else{const j=await r.json(),p=j.payload||{},t=p.count&&p.listens&&p.listens[0];
+if(t){const md=t.track_metadata||{},artist=md.artist_name||'',title=md.track_name||'';
+const img=await art(md),url=(md.additional_info&&md.additional_info.spotify_id)||'https://open.spotify.com/search/'+encodeURIComponent((artist+' '+title).trim());
 setSong({id:artist+'|'+title,title,artist,img,url});post({type:'song',title,artist,img})}
 else{setSong(null);post({type:'none'})}}
-}catch(e){wait=30000;msg='Could not reach Last.fm. Trying again.'}
-busy=false;drawM();if(P.user&&P.key)pollT=setTimeout(poll,wait)}
+}catch(e){wait=30000;msg='Could not reach ListenBrainz. Trying again.'}
+busy=false;drawM();if(P.user)pollT=setTimeout(poll,wait)}
 function boot(){const q=new URLSearchParams(location.search);drawF();drawM();save();if(q.has('demo')){M={id:'d',title:'Blinding Lights',artist:'The Weeknd',img:DEMOIMG,url:'https://open.spotify.com'};drawM()}poll()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 setInterval(draw,100);boot();awake();document.addEventListener('visibilitychange',()=>{awake();draw()});
