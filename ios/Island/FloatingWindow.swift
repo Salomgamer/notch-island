@@ -146,7 +146,7 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate, AVPi
         let (song, art) = current
         let cover = CGRect(x: 24, y: 24, width: 152, height: 152)
         UIColor(white: 0.15, alpha: 1).setFill()
-        UIBezierPath(roundedRect: cover, cornerRadius: 10).fill()
+        UIBezierPath(roundedRect: cover, cornerRadius: 14).fill()
         if let art, art.size.width > 0, art.size.height > 0 {
             // Fit, never crop: Spotify asks for covers to be shown whole.
             let scale = min(cover.width / art.size.width, cover.height / art.size.height)
@@ -154,7 +154,7 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate, AVPi
             let frame = CGRect(x: cover.midX - fitted.width / 2, y: cover.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
             let context = UIGraphicsGetCurrentContext()
             context?.saveGState()
-            UIBezierPath(roundedRect: frame, cornerRadius: 10).addClip()
+            UIBezierPath(roundedRect: frame, cornerRadius: 14).addClip()
             art.draw(in: frame)
             context?.restoreGState()
         }

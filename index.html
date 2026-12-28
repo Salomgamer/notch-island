@@ -146,7 +146,7 @@ const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_
 function drawM(){const on=!!P.refresh;document.querySelectorAll('[data-art]').forEach(i=>{const u=M&&M.img;i.hidden=!u;if(u&&i.src!==u)i.src=u});
 $('m-now').hidden=!M;$('m-title').textContent=M?M.title:'';$('m-artist').textContent=M?M.artist:'';
 $('m-cid').hidden=on||!!CLIENT_ID;$('m-on').hidden=on;$('m-off').hidden=!on;$('m-open').hidden=!(M&&M.url);if(M&&M.url)$('m-open').href=M.url;
-const t=msg||(on?(M?'':'Nothing is playing on Spotify right now.'):'Connect once to see your song and its cover here.');$('m-msg').textContent=t;$('m-msg').hidden=!t;
+const t=msg||(on?(M?'':'Nothing is playing on Spotify right now.'):'Works with any Spotify account — free or EeveeSpotify. Connect once to see your song and cover.');$('m-msg').textContent=t;$('m-msg').hidden=!t;
 $('s-music').textContent=M?M.title+' · '+M.artist:on?(msg||'Nothing playing'):'Not connected';draw()}
 $('m-cid').value=P.cid||'';
 $('m-on').onclick=async()=>{const c=CLIENT_ID||$('m-cid').value.trim();if(!/^[0-9a-f]{32}$/i.test(c)){msg='Enter the 32-character Client ID from your Spotify app.';return drawM()}
