@@ -32,6 +32,9 @@ body:not(.act) #mini,.open #mini{visibility:hidden}
 .panel{position:absolute;top:var(--sat);left:0;right:0;height:var(--h);padding:12px 22px 30px;display:flex;flex-direction:column;gap:14px}
 body:not(.open) .panel{visibility:hidden}
 .big{font-size:60px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.ring{position:relative;width:150px;height:150px;margin:2px auto 0;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--go) calc(var(--f,1)*360deg),#26262b 0);transition:background .25s linear}
+.ring::before{content:"";position:absolute;width:132px;height:132px;border-radius:50%;background:#000}
+.ring .big{position:relative;font-size:42px;z-index:1}
 .row{display:flex;gap:10px}
 .row button{flex:1;height:50px;border-radius:25px;background:#26262b;font-weight:600}
 .row .go{background:var(--go);color:#000}
@@ -67,7 +70,7 @@ body:not(.open) #grab{visibility:hidden}
 <div id="shade"></div>
 <section id="island" aria-label="Island">
 <button id="mini" aria-label="Open running tool"><span id="ml"><span id="dot" hidden></span><img class="art" data-art alt="" hidden><span id="mt"></span></span><span id="mr"></span></button>
-<div class="panel" id="timer" hidden><div class="big" id="t-out" role="timer"></div>
+<div class="panel" id="timer" hidden><div class="ring" id="t-ring"><div class="big" id="t-out" role="timer"></div></div>
 <div class="row"><button data-add="60">+1 min</button><button data-add="300">+5 min</button><button data-add="600">+10 min</button></div>
 <div class="row"><button id="t-reset">Reset</button><button class="go" id="t-go">Start</button></div></div>
 <div class="panel" id="watch" hidden><div class="big" id="w-out"></div>
@@ -86,10 +89,10 @@ const $=i=>document.getElementById(i),B=document.body;
 if(new URLSearchParams(location.search).has('notch'))document.documentElement.style.setProperty('--sat','48px');
 // Present only inside the iPhone app, which runs the floating window and Spotify polling.
 const NATIVE=window.webkit?.messageHandlers?.island,post=m=>{if(NATIVE)NATIVE.postMessage(m)};
-let S={left:0,end:0,done:false,acc:0,start:0,note:'',calc:'0'};
+let S={left:0,end:0,done:false,acc:0,start:0,note:'',calc:'0',total:0};
 try{Object.assign(S,JSON.parse(localStorage.island||'{}'))}catch{}
 const save=()=>{try{localStorage.island=JSON.stringify(S)}catch{}post({type:'state',end:S.end,left:S.left,acc:S.acc,start:S.start,done:S.done})};
-const H={timer:234,watch:172,calc:438,note:278,music:212};let cur=null;
+const H={timer:330,watch:172,calc:438,note:278,music:212};let cur=null;
 function open(p,auto){cur=p;if(!auto){S.last=p;save()}for(const k in H)$(k).hidden=k!==p;$('island').style.setProperty('--h',H[p]+'px');B.classList.add('open');draw()}
 function close(){if(cur==='timer')S.done=false,save();cur=null;B.classList.remove('open');if(document.activeElement)document.activeElement.blur();draw()}
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{clearTimeout(peekT);open(b.dataset.open)});
@@ -106,9 +109,9 @@ const tl=()=>S.end?Math.max(0,S.end-Date.now()):S.left,wt=()=>S.acc+(S.start?Dat
 const pad=n=>String(n).padStart(2,'0');
 function fmt(s){const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+pad(m):m)+':'+pad(s%60)}
 const fT=()=>fmt(Math.ceil(tl()/1000)),fW=()=>fmt(Math.floor(wt()/1000));
-document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{stopAlarm();const a=b.dataset.add*1000;S.end?S.end+=a:S.left+=a;save();draw()});
-$('t-go').onclick=()=>{stopAlarm();if(S.end){S.left=tl();S.end=0}else{if(!S.left)S.left=60000;S.end=Date.now()+S.left}save();awake();draw()};
-$('t-reset').onclick=()=>{stopAlarm();S.left=S.end=0;save();awake();draw()};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{stopAlarm();const a=b.dataset.add*1000;S.total=(S.total||0)+a;S.end?S.end+=a:S.left+=a;save();draw()});
+$('t-go').onclick=()=>{stopAlarm();if(S.end){S.left=tl();S.end=0}else{if(!S.left){S.left=60000;S.total=60000}S.end=Date.now()+S.left}save();awake();draw()};
+$('t-reset').onclick=()=>{stopAlarm();S.left=S.end=S.total=0;save();awake();draw()};
 $('w-go').onclick=()=>{if(S.start){S.acc=wt();S.start=0}else S.start=Date.now();save();draw()};
 $('w-reset').onclick=()=>{S.acc=0;S.start=0;save();draw()};
 $('n').value=S.note;$('n').oninput=e=>{S.note=e.target.value;save();draw()};
@@ -133,7 +136,7 @@ const T=S.end||S.left||S.done,W=S.start||S.acc;
 B.classList.toggle('act',!!(T||W||S.done||M));B.classList.toggle('done',S.done);
 $('mt').textContent=S.done?'Time’s up':T?(S.end?'Timer':'Paused'):W?'Stopwatch':'Island';$('mt').hidden=!!M&&!S.done;{const dot=$('dot'),show=(T||W||S.done)&&!(M&&M.img);dot.hidden=!show;dot.style.background=S.start&&!S.end&&!S.done?'#30d158':'var(--go)';dot.style.animation=S.end&&!S.done?'p 1s infinite':''}
 $('mr').textContent=S.done?'Tap':T?fT():W?fW():M?M.title:'Tap to open';
-$('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';
+$('t-out').textContent=S.done?'Time’s up':fT();$('t-go').textContent=S.end?'Pause':'Start';{const f=S.total>0?Math.max(0,Math.min(1,tl()/S.total)):(T&&!S.done?1:0);$('t-ring').style.setProperty('--f',f)}
 $('w-out').textContent=fW()+'.'+Math.floor(wt()/100)%10;$('w-go').textContent=S.start?'Stop':'Start';
 $('s-timer').textContent=T?(S.done?'Finished':fT()):'Not running';$('s-watch').textContent=W?fW():'Not running';
 $('out').textContent=S.calc;$('s-calc').textContent=S.calc==='0'?'Ready':S.calc;$('s-note').textContent=S.note.trim()||'Empty'}
